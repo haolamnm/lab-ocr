@@ -68,7 +68,7 @@ class VLLM:
             model=spec.hf,
             dtype="bfloat16",
             max_model_len=8192,
-            limit_mm_per_prompt={"image": 1},
+            limit_mm_per_prompt={"image": 1, "video": 0},
             enable_prefix_caching=True,
             max_num_seqs=256,
             max_num_batched_tokens=16384,

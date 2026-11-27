@@ -1,5 +1,5 @@
 #!/bin/sh
-# Drive the rented GPU from the Mac: vast.sh <up|push|setup|fetch|prof|run|tail|pull|watch|down|ssh>
+# Drive the rented GPU from the Mac: vast.sh <up|push|setup|fetch|prof|run [engines]|tail|stat|pull|watch|down|x CMD|ssh>
 # `up` rents and writes .vast.env (git-ignored); every other command reads it.
 set -eu
 cd "$(dirname "$0")/.."
@@ -10,8 +10,8 @@ esac
 : "${VAST_HOST:?set VAST_HOST in .vast.env}" "${VAST_PORT:?set VAST_PORT in .vast.env}"
 DIR=/workspace/lab-ocr
 KEY="${VAST_KEY:-$HOME/.ssh/id_ed25519}"
-SSH="ssh -i $KEY -o IdentitiesOnly=yes -p $VAST_PORT -o StrictHostKeyChecking=accept-new $VAST_HOST"
-remote() { $SSH "cd $DIR && export PATH=\$HOME/.local/bin:\$PATH UV_NO_SYNC=1 && $*"; }
+SSH="ssh -i $KEY -o IdentitiesOnly=yes -o ServerAliveInterval=30 -o ConnectTimeout=15 -p $VAST_PORT -o StrictHostKeyChecking=accept-new $VAST_HOST"
+remote() { $SSH "cd $DIR && export PATH=\$HOME/.local/bin:\$PATH UV_NO_SYNC=1 HF_HUB_DISABLE_XET=1 TORCHINDUCTOR_COMPILE_THREADS=1 && $*"; }
 
 case "${1:-}" in
 push)
@@ -19,7 +19,7 @@ push)
 	git ls-files | rsync -az --files-from=- -e "ssh -i $KEY -o IdentitiesOnly=yes -p $VAST_PORT" . "$VAST_HOST:$DIR/"
 	;;
 setup)
-	$SSH "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq tesseract-ocr tmux rsync curl >/dev/null"
+	$SSH "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq tesseract-ocr tmux rsync curl gcc python3-dev ripgrep >/dev/null"
 	$SSH 'command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh'
 	remote "uv sync --frozen --no-dev && uv pip install vllm py-spy"
 	remote "nohup sh -c 'for r in Qwen/Qwen2.5-VL-3B-Instruct Qwen/Qwen2-VL-2B-Instruct HuggingFaceTB/SmolVLM-500M-Instruct stepfun-ai/GOT-OCR-2.0-hf; do uv run hf download \$r >/dev/null; done' > /tmp/prefetch.log 2>&1 &"
@@ -31,15 +31,19 @@ fetch)
 	;;
 prof)
 	for e in ${2:-tess doctr easyocr got20 smolvlm qwen20vl qwen25vl}; do
-		remote "mkdir -p results/prof && (nvidia-smi dmon -s pucm -d 1 > results/prof/$e.dmon &) && py-spy record --subprocesses --idle -r 50 -o results/prof/$e.svg -- uv run ocrx probe $e; pkill -f 'nvidia-smi dmon'"
+		remote "mkdir -p results/prof; nvidia-smi dmon -s pucm -d 1 > results/prof/$e.dmon & d=\$!; .venv/bin/py-spy record --subprocesses --idle -r 50 -o results/prof/$e.svg -- .venv/bin/ocrx probe $e; kill \$d"
 	done
 	;;
 run)
-	remote "mkdir -p results && tmux new-session -d -s ocrx 'sh scripts/vast_run.sh 2>&1 | tee -a results/run.log'"
+	shift
+	remote "mkdir -p results && tmux new-session -d -s ocrx 'sh scripts/vast_run.sh $* 2>&1 | tee -a results/run.log'"
 	echo "started; follow with: scripts/vast.sh tail"
 	;;
 tail)
 	remote "tail -n 30 results/run.log; tail -n 3 results/gpu.log"
+	;;
+stat)
+	remote "wc -l results/preds/*/*.jsonl 2>/dev/null | rg -v total; rg '^===|pages/s' results/run.log | tail -n 2; nvidia-smi --query-gpu=utilization.gpu,memory.used,power.draw --format=csv,noheader; uptime"
 	;;
 pull)
 	mkdir -p results/vast
@@ -51,6 +55,10 @@ watch)
 down)
 	"$0" pull || true
 	vastai destroy instance "$VAST_ID" -y && rm .vast.env
+	;;
+x)
+	shift
+	remote "$*"
 	;;
 ssh)
 	exec $SSH

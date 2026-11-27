@@ -8,10 +8,11 @@ nvidia-smi dmon -s pucm -d 5 > results/gpu.log &
 dmon=$!
 step() { echo "=== $* $(date '+%F %T')"; uv run ocrx "$@" || echo "!!! failed: $*"; }
 
-for e in tess doctr easyocr got20 smolvlm qwen20vl qwen25vl; do
+engines=${*:-qwen25vl qwen20vl smolvlm got20 doctr easyocr tess}
+for e in $engines; do
 	step run "$e"
 	step run "$e" --pass cln
 done
-for e in tess doctr easyocr got20 smolvlm qwen20vl qwen25vl; do step lat "$e"; done
+for e in $engines; do step lat "$e"; done
 kill "$dmon"
 echo "=== all done $(date '+%F %T')"
