@@ -28,6 +28,9 @@ Engines: `tess easyocr doctr got20 smolvlm qwen20vl qwen25vl` (registry in `src/
 Put `VAST_HOST=root@<host>` and `VAST_PORT=<port>` in `.vast.env` (git-ignored), then:
 `just vast push` → `setup` (apt tesseract, uv, `uv pip install vllm`) → `fetch` → `probe` (gate: batched ≥ 3× batch-1 for VLMs, outputs match, `eta_h` ≤ 4) → `run` (tmux; `tail` to follow) → `pull` → `just agg-vast`.
 On the host `UV_NO_SYNC=1` is set so `uv run` keeps the separately installed vLLM. Results land in `results/vast/` locally; `results/preds/` stays the Mac run.
+- Probe **every** engine on the host before the full run (`ocrx probe <e>` for all 7), not one: in v0.4.0 GOT-OCR2 OOM'd, docTR/EasyOCR lacked `libgl1`, and it surfaced only mid-run.
+- Arm `scripts/vast_deadman.sh <id> <epoch>` on the Mac for every instance. Watch with `vast.sh stat` (rows and errors per file) and `scripts/vast_probe.sh`; pull every 30 s.
+- Destroy only after `scripts/audit.py results/vast` exits 0. Then `sh scripts/final.sh` builds tables, figures and `report/main.pdf`.
 
 ## Layout
 

@@ -65,3 +65,11 @@ def ci95(values: Iterable[float | None], seed: int = cfg.SEED) -> tuple[float, f
     idx = np.random.default_rng(seed).integers(0, len(v), size=(cfg.BOOTSTRAP_RESAMPLES, len(v)))
     lo, hi = np.quantile(v[idx].mean(axis=1), [0.025, 0.975])
     return float(lo), float(hi)
+
+
+BOX = re.compile(r"[\s(),\d]+")
+
+
+def boxed(pred: str) -> bool:
+    """Grounding-mode collapse: the output is only box coordinates like (10,10),(990,987)."""
+    return bool(pred.strip()) and BOX.fullmatch(pred) is not None

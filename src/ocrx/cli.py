@@ -22,6 +22,8 @@ def main() -> None:
     pr.add_argument("engine")
     pr.add_argument("-n", type=int, default=32)
     sub.add_parser("agg", help="recompute every metric into results/tables")
+    sub.add_parser("fig", help="draw report figures from results/tables")
+    sub.add_parser("tex", help="write report tables from results/tables")
     a = ap.parse_args()
 
     match a.cmd:
@@ -49,6 +51,14 @@ def main() -> None:
             from .agg import main as agg
 
             agg()
+        case "tex":
+            from .tex import main as tex
+
+            tex()
+        case "fig":
+            from .fig import main as fig
+
+            fig()
 
 
 if __name__ == "__main__":

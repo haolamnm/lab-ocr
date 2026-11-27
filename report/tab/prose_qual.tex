@@ -1,0 +1,12 @@
+Table~\ref{tab:qual} shows typical cases. Under dust, Qwen2.5-VL reproduces an author line almost exactly ($F_1$ 0.97) where Tesseract garbles the names (0.10). Three failure modes dominate the weak models. \emph{Box collapse}: Qwen2-VL-2B answers 85.5\% of pages with a single bounding box such as \texttt{(10,10),(990,987)}; it does the same under plain transformers and with a simpler prompt, so it is a model property. \emph{Looping}: SmolVLM reads the first lines, then repeats until the 2,048-token cap (40\% of pages); GOT-OCR2.0 loops on 56\%, e.g.\ \texttt{(15) (16) (17) \dots}\ equation numbers. \emph{Silence}: Tesseract returns nothing on 15 heavily inked pages.
+
+\begin{table}[!ht]\centering\scriptsize
+\caption{Qualitative examples (damaged pages, first characters).}\label{tab:qual}
+\begin{tabular}{@{}lp{0.80\linewidth}@{}}\toprule
+GT & Regulation of Irregular Neuronal Firing by Autaptic Transmission$^{*}$ \textdagger{} Daqing Guo,1,1, Shengdun Wu,1 Mingming Chen \\
+Qwen2.5-VL & Regulation of Irregular Neuronal Firing by Autaptic Transmission Daqing Guo,1,1,\textdagger{} Shengdun Wu,1 Mingming Chen \hfill $F_1$ 0.97 \\
+Tesseract & Regulation of Irregular Neuronal Firing by Autaptic Transmission- Paging Guo."-+ Shenedia Wu,! \hfill $F_1$ 0.10 \\\midrule
+Qwen2-VL & \texttt{(221,101),(777,807)} \hfill box collapse \\
+GOT-OCR2.0 & 10 (14) S. SAWADA. S. SETTEPANELLA, AND S. YAMAGATA (15) (16) (17) (18) (19) \dots \hfill loop \\
+\bottomrule\end{tabular}
+\end{table}

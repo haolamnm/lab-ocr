@@ -1,0 +1,10 @@
+{
+  "id": "haolamnm/ocrx-t4eta",
+  "title": "ocrx t4eta",
+  "code_file": "t4eta.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true
+}

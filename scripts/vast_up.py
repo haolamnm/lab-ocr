@@ -1,4 +1,4 @@
-"""Rent the best-value RTX 5090 that fits the run, wait until SSH works, write .vast.env.
+"""Rent the best-value GPU ($VAST_GPU, default RTX_5090) that fits the run, wait until SSH works, write .vast.env.
 
 Ranks offers by DLPerf per $/h; an offer that does not reach `running` in time is destroyed
 and the next one is tried."""
@@ -11,12 +11,14 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+GPU = os.environ.get("VAST_GPU", "RTX_5090")
+CPUS, RAM = (16, 30) if GPU == "RTX_5090" else (8, 16)
 QUERY = (
-    "gpu_name=RTX_5090 num_gpus=1 rentable=true verified=true reliability>0.98 cuda_vers>=12.8 "
-    "cpu_cores_effective>=16 cpu_ram>=30 disk_space>=80 inet_down>=500"
+    f"gpu_name={GPU} num_gpus=1 rentable=true verified=true reliability>0.98 cuda_vers>=13.0 "
+    f"cpu_cores_effective>={CPUS} cpu_ram>={RAM} disk_space>=80 inet_down>=500"
 )
 IMAGE = "nvidia/cuda:12.8.1-cudnn-runtime-ubuntu24.04"
-ENV = Path(__file__).resolve().parents[1] / ".vast.env"
+ENV = Path(__file__).resolve().parents[1] / os.environ.get("VAST_ENV", ".vast.env")
 BOOT_TIMEOUT = 300
 
 

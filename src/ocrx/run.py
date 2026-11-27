@@ -1,6 +1,7 @@
 """Resumable runs. One JSONL record per page in results/preds/<pass>/<engine>.jsonl."""
 
 import json
+import os
 import time
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
@@ -8,6 +9,7 @@ from typing import Literal
 
 from . import __version__, cfg, eng
 from .data import Page, Pass, load_split
+from .eng.base import Output
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,7 +59,8 @@ def path(pass_: Pass | Literal["lat"], name: str) -> Path:
 
 def read(pass_: Pass, name: str) -> list[Pred]:
     p = path(pass_, name)
-    return [Pred.from_json(line) for line in p.open() if line.strip()] if p.exists() else []
+    rows = [Pred.from_json(line) for line in p.open() if line.strip()] if p.exists() else []
+    return list({r.page.sample_id: r for r in rows}.values())
 
 
 def read_lat(name: str) -> list[Lat]:
@@ -71,10 +74,26 @@ def append(p: Path, record: object) -> None:
         f.write(json.dumps(asdict(record), ensure_ascii=False) + "\n")  # ty: ignore[invalid-argument-type]
 
 
+def split(m: eng.Engine, paths: list[Path]) -> list[Output]:
+    try:
+        return list(m.transcribe(paths))
+    except Exception as e:
+        if "out of memory" not in str(e) or len(paths) == 1:
+            raise
+        import torch
+
+        torch.cuda.empty_cache()
+        h = len(paths) // 2
+        return split(m, paths[:h]) + split(m, paths[h:])
+
+
 def run(name: str, pass_: Pass = "dmg", limit: int | None = None) -> None:
     pages = load_split("cln" if pass_ == "cln" else "main")[:limit]
-    done = {p.page.sample_id for p in read(pass_, name)}
-    todo = [p for p in pages if p.sample_id not in done]
+    if r := os.environ.get("OCRX_RANGE"):  # a:b slice of the split, to share one engine across hosts
+        lo, hi = (int(x) if x else None for x in r.split(":"))
+        pages = pages[lo:hi]
+    done = {p.page.sample_id for p in read(pass_, name) if p.status == "ok"}
+    todo = [p for p in pages if p.sample_id not in done][:: -1 if os.environ.get("OCRX_REV") else 1]
     print(f"{name}/{pass_}: {len(done)} done, {len(todo)} to go", flush=True)
     if not todo:
         return
@@ -84,7 +103,7 @@ def run(name: str, pass_: Pass = "dmg", limit: int | None = None) -> None:
         batch = todo[i : i + m.batch_size]
         t = time.perf_counter()
         try:
-            outs, err = list(m.transcribe([p.image(pass_) for p in batch])), None
+            outs, err = split(m, [p.image(pass_) for p in batch]), None
         except Exception as e:
             outs, err = [None] * len(batch), repr(e)
         spp = (time.perf_counter() - t) / len(batch)
@@ -93,6 +112,8 @@ def run(name: str, pass_: Pass = "dmg", limit: int | None = None) -> None:
             append(path(pass_, name), rec if o is None else replace(rec, status="ok", text=o.text, n_tokens=o.n_tokens))
         n += len(batch)
         print(f"{n}/{len(todo)} {n / (time.perf_counter() - start):.2f} pages/s", flush=True)
+        if err:
+            print(f"!!! {name}/{pass_} batch failed: {err[:200]}", flush=True)
 
 
 def lat(name: str) -> None:

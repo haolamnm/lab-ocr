@@ -1,0 +1,6 @@
+Accuracy does not follow size (Figure~\ref{fig:pareto}): the $\sim$40M-parameter docTR beats every VLM, and the 2B Qwen2-VL is the worst model. On one RTX 5090, batched throughput ranges from 14.4 pages/s (Tesseract, 16 CPU processes) and 7.9 (docTR) to 5.2 (Qwen2.5-VL, vLLM) and 1.1 (GOT-OCR2.0, whose looping pages hold every batch to the token cap). At batch 1 docTR needs 0.11 s per page and Qwen2.5-VL 4.6 s. The full 2,750-page run took 1.5 GPU-hours batched, against 16.6 h at batch 1 on the same GPU, 96 h on an Apple M5 (MLX) and 143 h on a free Kaggle T4.
+
+\begin{figure}[!ht]\centering
+\includegraphics[width=0.62\linewidth]{fig/pareto.pdf}
+\caption{$F_1$ on damaged pages vs.\ batched throughput on one RTX 5090; dashed: Pareto front.}\label{fig:pareto}
+\end{figure}

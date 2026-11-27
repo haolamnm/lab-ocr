@@ -20,3 +20,7 @@ Notation: page $i$; $W_i$ and $\hat W_i$ are the multisets of reference and pred
 - **Loop Rate**: $n_i$ is the number of generated tokens (VLMs) and $c_i(g)$ the count of word 8-gram $g$ in the prediction.
 - **Order**: the GT word order follows DocBank, so CER/WER penalize multi-column reading order; $P$, $R$, $F_1$ and $R^{\text{cov}}$ do not.
 - **Starter notebook fix**: OPRB GT rows have 10 tab fields; the notebook required 11 and read every reference as empty.
+
+## Findings
+
+- **Box collapse** (`box`, diagnostic, not one of the ten): share of pages whose output is only box coordinates, e.g. `(10,10),(990,987)`. Qwen2-VL-2B does this on 1,924 of 2,250 damaged pages (text 1,235/1,500, non-text 689/750); Qwen2.5-VL-3B does not. Same output under transformers on the Mac, so not a vLLM artifact; a plain prompt ("Read all the text in the image.") fixed 1 of 4 test pages (`scripts/boxab.py`), so the locked prompt is kept.

@@ -47,3 +47,10 @@ vast *args:
 # metrics for the pulled GPU run
 agg-vast:
     OCRX_RESULTS=results/vast uv run ocrx agg
+
+t4:
+    kaggle kernels push -p scripts/kaggle --accelerator NvidiaTeslaT4
+
+t4-log:
+    kaggle kernels status haolamnm/ocrx-t4eta
+    kaggle kernels output haolamnm/ocrx-t4eta -p results/t4 -o -q && rg '"eta_h"' results/t4/*.log

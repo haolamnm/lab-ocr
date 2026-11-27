@@ -102,6 +102,15 @@ class GOT:
         self.model_id = f"GOT-OCR-2.0 (580M, {'bf16' if cuda else 'fp16'})"
         self.proc = AutoProcessor.from_pretrained(repo)
         self.model = AutoModelForImageTextToText.from_pretrained(repo, dtype=self.dtype).to(self.dev).eval()
+        vt = self.model.model.vision_tower
+        enc = vt.forward
+
+        def chunked(pixel_values, *a, **k):  # eager SAM attention is O(batch * 4096^2): 64 pages asked for 24 GiB
+            outs = [enc(c, *a, **k) for c in pixel_values.split(8)]
+            outs[0].last_hidden_state = torch.cat([o.last_hidden_state for o in outs])
+            return outs[0]
+
+        vt.forward = chunked
 
     def transcribe(self, paths: Sequence[Path]) -> list[Output]:
         import torch
@@ -113,6 +122,20 @@ class GOT:
             ids = self.model.generate(
                 **inputs, do_sample=False, tokenizer=tok, stop_strings="<|im_end|>", max_new_tokens=cfg.MAX_NEW_TOKENS
             )
-        pad = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
-        new = ids[:, inputs["input_ids"].shape[1] :]
-        return [Output(self.proc.decode(row, skip_special_tokens=True), int((row != pad).sum())) for row in new]
+        gen = self.model.generation_config
+        stop = {t for t in (tok.pad_token_id, tok.eos_token_id, gen.pad_token_id) if t is not None}
+        stop |= set(
+            gen.eos_token_id
+            if isinstance(gen.eos_token_id, list)
+            else [gen.eos_token_id]
+            if gen.eos_token_id is not None
+            else []
+        )
+        new = ids[:, inputs["input_ids"].shape[1] :].tolist()
+        return [
+            Output(
+                self.proc.decode(row, skip_special_tokens=True),
+                next((i for i, t in enumerate(row) if t in stop), len(row)),
+            )
+            for row in new
+        ]
