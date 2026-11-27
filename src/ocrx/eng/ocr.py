@@ -15,6 +15,17 @@ def device() -> str:
     return "mps" if torch.backends.mps.is_available() else "cpu"
 
 
+def cpus() -> int:
+    """CPUs this process may use: the cgroup quota on rented containers, else the affinity mask."""
+    try:
+        quota, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()
+        if quota != "max":
+            return max(1, int(int(quota) / int(period)))
+    except (OSError, ValueError):
+        pass
+    return len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1
+
+
 def tesseract(path: Path) -> str:
     cmd = ["tesseract", str(path), "-", "-l", "eng", "--psm", "3"]
     env = os.environ | {"OMP_THREAD_LIMIT": "1"}
@@ -27,8 +38,8 @@ class Tesseract:
     def __init__(self) -> None:
         ver = subprocess.run(["tesseract", "--version"], capture_output=True, text=True).stdout.split()[1]
         self.model_id = f"Tesseract {ver} (LSTM, eng, psm 3)"
-        self.batch_size = os.cpu_count() or 1
-        self.pool = ProcessPoolExecutor(self.batch_size)
+        self.batch_size = cpus() * 4
+        self.pool = ProcessPoolExecutor(cpus())
 
     def transcribe(self, paths: Sequence[Path]) -> list[Output]:
         return [Output(t) for t in self.pool.map(tesseract, paths)]
@@ -42,14 +53,15 @@ class EasyOCR:
     def __init__(self) -> None:
         import easyocr
 
-        gpu = {"cuda": True, "mps": "mps"}.get(device(), False)
-        self.reader = easyocr.Reader(["en"], gpu=gpu, verbose=False)
+        dev = device()
+        self.reader = easyocr.Reader(["en"], gpu={"cuda": True, "mps": "mps"}.get(dev, False), verbose=False)
+        self.rec_batch = 64 if dev == "cuda" else 1
 
     def transcribe(self, paths: Sequence[Path]) -> list[Output]:
         out = []
         for p in paths:
             boxes = []
-            for quad, text, _ in self.reader.readtext(str(p)):
+            for quad, text, _ in self.reader.readtext(str(p), batch_size=self.rec_batch):
                 xs, ys = [x for x, _ in quad], [y for _, y in quad]
                 boxes.append(Box(min(xs), min(ys), max(xs), max(ys), text))
             out.append(Output(reading_order(boxes)))
@@ -64,8 +76,11 @@ class DocTR:
         from doctr.models import ocr_predictor
 
         dev = device()
-        self.batch_size = 32 if dev == "cuda" else 1
-        self.predictor = ocr_predictor("db_resnet50", "crnn_vgg16_bn", pretrained=True).to(dev)
+        cuda = dev == "cuda"
+        self.batch_size = 64 if cuda else 1
+        self.predictor = ocr_predictor(
+            "db_resnet50", "crnn_vgg16_bn", pretrained=True, det_bs=16 if cuda else 2, reco_bs=1024 if cuda else 128
+        ).to(dev)
 
     def transcribe(self, paths: Sequence[Path]) -> list[Output]:
         import numpy as np

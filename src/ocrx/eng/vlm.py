@@ -55,7 +55,7 @@ class MLX:
 
 
 class VLLM:
-    batch_size = 256  # vLLM schedules internally; this only sets how often results are written
+    batch_size = 750  # one generate() call per chunk; large chunks keep the scheduler full, 3 tails per split
 
     def __init__(self, name: str) -> None:
         from transformers import AutoProcessor
@@ -70,6 +70,9 @@ class VLLM:
             max_model_len=8192,
             limit_mm_per_prompt={"image": 1},
             enable_prefix_caching=True,
+            max_num_seqs=256,
+            max_num_batched_tokens=16384,
+            gpu_memory_utilization=0.92,
             seed=cfg.SEED,
         )
         self.params = SamplingParams(temperature=0.0, max_tokens=cfg.MAX_NEW_TOKENS)
@@ -95,7 +98,7 @@ class GOT:
         cuda = torch.cuda.is_available()
         self.dev = "cuda" if cuda else "mps"
         self.dtype = torch.bfloat16 if cuda else torch.float16
-        self.batch_size = 16 if cuda else 1
+        self.batch_size = 64 if cuda else 1
         self.model_id = f"GOT-OCR-2.0 (580M, {'bf16' if cuda else 'fp16'})"
         self.proc = AutoProcessor.from_pretrained(repo)
         self.model = AutoModelForImageTextToText.from_pretrained(repo, dtype=self.dtype).to(self.dev).eval()
