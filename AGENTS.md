@@ -1,0 +1,45 @@
+# ocrx
+
+Benchmark of 7 pretrained OCR engines and small VLMs on occluded document pages (OPRB test set), for NLP Lab#01. Deliverable: one PDF report under 4 A4 pages, due 2026-11-30 23:59. Plan: `docs/plan.html`. Metric definitions: `docs/metrics.md`.
+
+## Commands
+
+Stack: uv, Python 3.12, ruff, ty, just.
+
+Run `just` to list recipes (`justfile`). Main ones:
+
+```sh
+just setup                 # uv sync (Mac includes mlx-vlm)
+just check                 # pytest, ruff, ty; no GPU or network; run before every commit
+just fetch                 # OPRB test set into data/raw
+just split                 # regenerate splits/*.csv (frozen; only if cfg changes)
+just run <engine> [cln]    # resumable; results/preds/{dmg,cln}/<engine>.jsonl
+just lat <engine>          # batch-1 latency on splits/lat.csv
+just all                   # every engine: dmg, cln, lat
+just agg                   # recompute every metric -> results/tables/*.csv
+```
+
+Each recipe calls the `ocrx` CLI (`src/ocrx/cli.py`).
+
+Engines: `tess easyocr doctr got20 smolvlm qwen20vl qwen25vl` (registry in `src/ocrx/eng/__init__.py`).
+
+## Layout
+
+- `src/ocrx/cfg.py`: every locked setting (seed, split sizes, prompt, token cap, image budget). Change values only here.
+- `src/ocrx/data.py`: download, page pairing, GT and annotation parsing, splits.
+- `src/ocrx/score.py`: the 10 metrics; must match `docs/metrics.md`.
+- `src/ocrx/eng/`: one `Engine.transcribe(paths) -> list[Output]` per backend. On macOS VLMs use MLX, elsewhere vLLM.
+- `src/ocrx/run.py`: resumable runs and batch-1 latency. Stores raw predictions only; metrics are computed in `agg.py`.
+- `splits/`: committed. `data/`, `results/`: git-ignored until final results exist.
+
+## Rules
+
+- Same prompt, decoding (greedy), image budget and token cap for every engine; only the backend may change. Record precision in `model_id`.
+- Never edit predictions or tables by hand; rerun the command.
+- Splits are frozen. `splits/main.csv` must keep containing the first 1,000-page sample.
+- The repo is public: do not commit OPRB data, course handouts (`brief/`), or credentials.
+- No AI attribution in commits, PRs or files.
+
+## Temporary
+
+`src/run.py`, `src/common.py`, `src/run_all.sh` drive the first Mac run (1,000 pages, writes `results/preds/<engine>.jsonl`). When `results/run_all.log` ends with `all done`, run `uv run python scripts/import_mac_run.py`, then delete those three files, `scripts/import_mac_run.py`, `data/sample_1000.csv`, and this section.

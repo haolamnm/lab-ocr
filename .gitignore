@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.account
+.envrc
+# dataset, course handouts and raw predictions stay local (public repo)
+data/
+brief/
+results/preds/
+results/smoke/
+results/*.log
+results/tables/

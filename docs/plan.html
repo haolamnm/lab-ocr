@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab#01 plan: OCR & VLMs on damaged pages</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f6f6f4; --surface-1: #ffffff; --line: #e4e4e0; --grid: #ececea;
+  --text-primary: #191919; --text-secondary: #666666;
+  --series-1: #257de0; --series-2: #f47230; --ref: #191919;
+  --good: #0aac23; --warn: #fbb315; --crit: #dc3c3d;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-0: #111111; --surface-1: #191919; --line: #2c2c2c; --grid: #262626;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --series-1: #338ced; --series-2: #e76624; --ref: #efefef;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --surface-0: #111111; --surface-1: #191919; --line: #2c2c2c; --grid: #262626;
+  --text-primary: #efefef; --text-secondary: #9c9c9c;
+  --series-1: #338ced; --series-2: #e76624; --ref: #efefef;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--surface-0); color: var(--text-primary); min-height: 100vh;
+  font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+main { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.01em; }
+h2 { font-size: 18px; margin: 0 0 12px; }
+h3 { font-size: 15px; margin: 0 0 6px; }
+.sub { color: var(--text-secondary); margin: 0 0 24px; }
+.card { background: var(--surface-1); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; margin: 0 0 18px; }
+.hero { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+.tile { background: var(--surface-1); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.tile .k { color: var(--text-secondary); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.tile .v { font-size: 24px; font-weight: 650; margin-top: 2px; }
+.tile .n { color: var(--text-secondary); font-size: 12.5px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--text-secondary); font-weight: 600; font-size: 12.5px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--grid); padding: 1px 5px; border-radius: 4px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.tag { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--text-secondary); margin-right: 6px; }
+.sig { border-left: 3px solid var(--series-1); padding-left: 12px; margin: 12px 0; }
+.status { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.muted { color: var(--text-secondary); }
+ol, ul { margin: 6px 0 0; padding-left: 20px; }
+li { margin: 3px 0; }
+.chart { position: relative; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart .tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--line);
+  border-radius: 8px; padding: 8px 10px; font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,.12); opacity: 0; transition: opacity .1s; max-width: 260px; }
+details summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; margin-top: 10px; }
+.timeline { display: grid; grid-template-columns: 150px 1fr; gap: 6px 14px; font-size: 14px; }
+.timeline .t { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.decide { border: 1px solid var(--series-1); }
+table.metrics td { vertical-align: middle; }
+math { font-size: 1.1em; math-style: normal; } math mfrac { math-style: normal; }
+.sketch { border: 1px dashed var(--line); border-radius: 10px; padding: 12px 14px; }
+.sketch .what { color: var(--text-secondary); font-size: 13px; }
+@media (max-width: 760px) { .hero { grid-template-columns: 1fr 1fr; } .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<main>
+
+<h1>Lab#01 plan: OCR &amp; VLMs on damaged pages</h1>
+<p class="sub">Lâm Chí Hào · 24127034 · due Sun 30/11/2026 23:59 (PDF only, &lt; 4 pages) · plan updated Sat 28/11 ~01:20 · v2: 25% sample · nothing rented yet</p>
+
+<div class="hero">
+  <div class="tile"><div class="k">Pages</div><div class="v">2,250</div><div class="n">25% of the test set: 1,500 text-damage + 750 non-text. Includes the 1,000 already sampled.</div></div>
+  <div class="tile"><div class="k">Models</div><div class="v">7</div><div class="n">3 classic OCR, 1 OCR-VLM, 3 general VLMs</div></div>
+  <div class="tile"><div class="k">Runs per model</div><div class="v">2,750</div><div class="n">2,250 damaged pages + 500 clean originals (for Damage Cost)</div></div>
+  <div class="tile"><div class="k">GPU pick</div><div class="v">1× RTX 5090</div><div class="n">~3 h estimated, done Sat afternoon</div></div>
+</div>
+
+<!-- ============================================================ 1. GPU -->
+<section class="card">
+  <h2>1 · Which GPU, when it finishes, and whether it's worth renting</h2>
+  <p style="margin-top:0">The workload is 7 models × 2,750 page runs. On the Mac it would end <b>after the deadline</b>, with no time left for the report. Even one page at a time, a 5090 would be faster, but optimized inference is what brings it down to about 3 h.</p>
+
+  <div class="chart" id="hoursChart">
+    <svg viewBox="0 0 900 205" role="img" aria-labelledby="hcT hcD">
+      <title id="hcT">Estimated wall-clock hours for the full workload</title>
+      <desc id="hcD">Mac M5 about 47 hours, measured per page. RTX 5090 one page at a time about 10 hours, estimated. RTX 5090 batched about 3 hours, estimated. About 45 hours remain before the deadline.</desc>
+    </svg>
+    <div class="tip"></div>
+  </div>
+  <details><summary>Table view and how the numbers were made</summary>
+    <table>
+      <tr><th>Machine</th><th class="num">Hours (all 7 models)</th><th>Basis</th></tr>
+      <tr><td>Mac M5, 16 GB (MLX / MPS)</td><td class="num">≈ 47</td><td><b>Measured</b> s/page from the running 1k job (Tess 1, docTR 1, EasyOCR 2, SmolVLM 5, Qwen2-VL 7, Qwen2.5-VL 17, GOT 28 → 61 s) × 2,750</td></tr>
+      <tr><td>Colab / Kaggle T4 (free)</td><td class="num">≈ Mac or worse</td><td>Not measured. Twice the M5's memory bandwidth, but the notebook's 4-bit bitsandbytes path is slow. Sessions cap at 12 h (Colab) or 30 h/week (Kaggle). <b>Not viable.</b></td></tr>
+      <tr><td>RTX 5090, one page at a time</td><td class="num">≈ 10 (8–12)</td><td><b>Estimate.</b> The Mac's code moved to the 5090 unchanged. Faster memory (~1.8 TB/s), but the GPU sits mostly idle.</td></tr>
+      <tr><td>RTX 5090, optimized (batched)</td><td class="num">≈ 3 (2–4)</td><td><b>Estimate</b>, confirmed by the speed check in section 5 before the full run. Per-model breakdown in section 4. Includes ~1 h setup + downloads.</td></tr>
+      <tr><td>Deadline</td><td class="num">≈ 45</td><td>From Sat ~01:20 to Sun 23:59</td></tr>
+    </table>
+  </details>
+
+  <div class="grid2" style="margin-top:16px">
+    <div>
+      <h3>Box to rent on vast.ai (later, not now)</h3>
+      <ul>
+        <li><b>1× RTX 5090 32 GB.</b> All 3 VLMs fit in bf16, so no 4-bit is needed.</li>
+        <li><b>≥ 16 vCPU</b> (Tesseract runs one process per core), ≥ 64 GB RAM, ≥ 100 GB disk</li>
+        <li>Driver with <b>CUDA ≥ 12.8</b>, which Blackwell needs. Template: PyTorch/vLLM recent image</li>
+        <li>Fast download (&gt; 500 Mbps): dataset ≈ 3.6 GB incl. clean pages, models ≈ 15 GB</li>
+        <li>Fallback: an RTX 4090 24 GB works too and only adds time</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Worth it?</h3>
+      <p class="status"><span class="dot" style="background:var(--good)"></span>Yes, if credits cover ~4 GPU-hours (rent for 5 to be safe)</p>
+      <ul>
+        <li>The Mac would take ~47 h, which leaves no time for the report. The 5090 finishes in an afternoon.</li>
+        <li>Cost ≈ hours × the listing's $/h. Check the listing price before renting.</li>
+        <li><b>Safety net:</b> the Mac's 1,000-page run keeps going (done ≈ Sat evening). If the rental fails, we still submit a complete 1k report.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 style="margin-top:14px">Schedule</h3>
+  <div class="timeline">
+    <div class="t">Sat 08:00–12:00</div><div>Batched backends, remote setup script, figures. Test on 20 pages on the Mac.</div>
+    <div class="t">Sat ~12:00</div><div><b>You rent</b> the 5090 and send SSH access. I sync code and download data.</div>
+    <div class="t">Sat 12:00–12:30</div><div>Speed check (section 5). Full run starts only if every check passes.</div>
+    <div class="t">Sat 12:30–15:30</div><div>Full run: OCR models on the CPU at the same time as VLMs on the GPU. Results are pulled back every 30 min, and every run can resume.</div>
+    <div class="t">Sat evening</div><div>Destroy the instance. Run analysis and draft figures.</div>
+    <div class="t">Sun</div><div>Write the report. Target submission <b>Sun 20:00</b> (4 h buffer).</div>
+  </div>
+</section>
+
+<!-- ============================================================ 2. METRICS -->
+<section class="card">
+  <h2>2 · Locked metrics</h2>
+  <p style="margin-top:0">Page <i>i</i>; <i>W</i> and <i>Ŵ</i> are the multisets of reference and predicted words after normalization (NFKC, collapsed whitespace, casefold). Per-page values are averaged over the <i>N</i> pages, with 95% bootstrap intervals. Full definitions: <code>docs/metrics.md</code>.</p>
+  <table class="metrics">
+    <tr><th class="num">#</th><th>Metric</th><th>Definition</th><th class="num">Better</th><th>Note</th></tr>
+    <tr><td class="num">1</td><td><b>Character Error Rate</b></td><td><math display="inline"><mtext>CER</mtext><mo>=</mo><mfrac><mrow><mi>S</mi><mo>+</mo><mi>D</mi><mo>+</mo><mi>I</mi></mrow><mrow><msub><mi>N</mi><mtext>char</mtext></msub></mrow></mfrac></math></td><td class="num">↓</td><td class="muted">character edits over reference length</td></tr>
+    <tr><td class="num">2</td><td><b>Word Error Rate</b></td><td><math display="inline"><mtext>WER</mtext><mo>=</mo><mfrac><mrow><mi>S</mi><mo>+</mo><mi>D</mi><mo>+</mo><mi>I</mi></mrow><mrow><msub><mi>N</mi><mtext>word</mtext></msub></mrow></mfrac></math></td><td class="num">↓</td><td class="muted">word edits over reference length</td></tr>
+    <tr><td class="num">3</td><td><b>Precision</b></td><td><math display="inline"><mi>P</mi><mo>=</mo><mfrac><mrow><mo>|</mo><mover><mi>W</mi><mo>^</mo></mover><mo>∩</mo><mi>W</mi><mo>|</mo></mrow><mrow><mo>|</mo><mover><mi>W</mi><mo>^</mo></mover><mo>|</mo></mrow></mfrac></math></td><td class="num">↑</td><td class="muted">share of output words that are right</td></tr>
+    <tr><td class="num">4</td><td><b>Recall</b></td><td><math display="inline"><mi>R</mi><mo>=</mo><mfrac><mrow><mo>|</mo><mover><mi>W</mi><mo>^</mo></mover><mo>∩</mo><mi>W</mi><mo>|</mo></mrow><mrow><mo>|</mo><mi>W</mi><mo>|</mo></mrow></mfrac></math></td><td class="num">↑</td><td class="muted">share of reference words found</td></tr>
+    <tr><td class="num">5</td><td><b>F1</b></td><td><math display="inline"><msub><mi>F</mi><mn>1</mn></msub><mo>=</mo><mfrac><mrow><mn>2</mn><mi>P</mi><mi>R</mi></mrow><mrow><mi>P</mi><mo>+</mo><mi>R</mi></mrow></mfrac></math></td><td class="num">↑</td><td class="muted"></td></tr>
+    <tr><td class="num">6</td><td><b>Inference Time</b></td><td><math display="inline"><mover><mi>t</mi><mo>¯</mo></mover><mo>=</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mo>|</mo><mi>𝓛</mi><mo>|</mo></mrow></mfrac><munder><mo>∑</mo><mrow><mi>i</mi><mo>∈</mo><mi>𝓛</mi></mrow></munder><msub><mi>t</mi><mi>i</mi></msub></math></td><td class="num">↓</td><td class="muted">s/page, batch 1, 100-page latency split</td></tr>
+    <tr><td class="num">7</td><td><b>Damage Cost</b></td><td><math display="inline"><mi>Δ</mi><msub><mi>F</mi><mn>1</mn></msub><mo>=</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mo>|</mo><mi>𝓒</mi><mo>|</mo></mrow></mfrac><munder><mo>∑</mo><mrow><mi>i</mi><mo>∈</mo><mi>𝓒</mi></mrow></munder><mo>(</mo><msubsup><mi>F</mi><mrow><mn>1</mn><mo>,</mo><mi>i</mi></mrow><mtext>clean</mtext></msubsup><mo>−</mo><msubsup><mi>F</mi><mrow><mn>1</mn><mo>,</mo><mi>i</mi></mrow><mtext>damaged</mtext></msubsup><mo>)</mo></math></td><td class="num">↓</td><td class="muted">500-page clean split</td></tr>
+    <tr><td class="num">8</td><td><b>Covered-Word Recall</b></td><td><math display="inline"><msup><mi>R</mi><mtext>cov</mtext></msup><mo>=</mo><mfrac><mrow><mo>|</mo><mover><mi>W</mi><mo>^</mo></mover><mo>∩</mo><msup><mi>W</mi><mtext>cov</mtext></msup><mo>|</mo></mrow><mrow><mo>|</mo><msup><mi>W</mi><mtext>cov</mtext></msup><mo>|</mo></mrow></mfrac><mo>,</mo><mspace width='0.6em'/><msup><mi>W</mi><mtext>cov</mtext></msup><mo>=</mo><mi>W</mi><mo>∖</mo><msup><mi>W</mi><mtext>vis</mtext></msup></math></td><td class="num">↑</td><td class="muted">W<sup>vis</sup> = OPRB's occluded-page annotation, which drops exactly the covered words</td></tr>
+    <tr><td class="num">9</td><td><b>Loop Rate</b></td><td><math display="inline"><msub><mi>ρ</mi><mtext>loop</mtext></msub><mo>=</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mi>N</mi></mrow></mfrac><munder><mo>∑</mo><mi>i</mi></munder><mn>𝟙</mn><mo>[</mo><msub><mi>n</mi><mi>i</mi></msub><mo>≥</mo><mn>2048</mn><mo>∨</mo><munder><mo>max</mo><mi>g</mi></munder><msub><mi>c</mi><mi>i</mi></msub><mo>(</mo><mi>g</mi><mo>)</mo><mo>≥</mo><mn>3</mn><mo>]</mo></math></td><td class="num">↓</td><td class="muted">n = generated tokens, c(g) = count of word 8-gram g</td></tr>
+    <tr><td class="num">10</td><td><b>Efficiency</b></td><td><math display="inline"><mi>Θ</mi><mo>=</mo><mfrac><mrow><mi>N</mi></mrow><mrow><msub><mi>T</mi><mtext>wall</mtext></msub></mrow></mfrac></math></td><td class="num">↑</td><td class="muted">pages/s over the full batched run</td></tr>
+  </table>
+  <p class="muted" style="margin-bottom:0">1–6 are required by the brief; 7–10 are ours. Checked on the data: OPRB's occluded-page annotation is always the GT with the covered words removed, so covered-word recall needs no image masks and no extra model runs.</p>
+</section>
+
+<!-- ============================================================ 3. REPORT VISUALS -->
+<section class="card">
+  <h2>3 · Report visuals</h2>
+  <p style="margin-top:0">The page budget is 4 pages, so we use 1 table and 4 figures, each built around one of our metrics. These are <b>layout descriptions, not results</b>.</p>
+  <div class="grid2">
+    <div class="sketch"><h3>Table 1 · Leaderboard</h3><div class="what">7 rows (models) × CER, WER, P, R, F1 (± 95% CI), ΔF1, loop rate, pages/s, VRAM. Best value per column in bold. Sorted by F1.</div></div>
+    <div class="sketch"><h3>Fig 1 · Accuracy vs speed (Pareto)</h3><div class="what">x = pages/s (log), y = damaged-page F1, dots labelled with model + size. The models on the frontier are joined by a line. This figure answers "which model would you pick".</div></div>
+    <div class="sketch"><h3>Fig 2 · Damage-cost heatmap</h3><div class="what">Rows = models, columns = 6 damage types × text/non-text. Cell = ΔF1, one sequential hue (darker = more damage cost), with the value printed in each cell.</div></div>
+    <div class="sketch"><h3>Fig 3 · Clean → damaged slopes + covered-word dumbbell</h3><div class="what">Left: one line per model from clean F1 to damaged F1, so you can see who falls hardest. Right: recall on visible vs covered words, joined by a bar per model.</div></div>
+    <div class="sketch" style="grid-column:1/-1"><h3>Fig 4 · What the model actually read</h3><div class="what">One page crop with damage, the best and worst model's transcript, and the words marked <b>✓ correct</b>, <b>✗ missed</b>, <b>+ invented</b>. Each mark has both a symbol and a colour so it survives B&amp;W printing. Includes one loop example.</div></div>
+  </div>
+  <p class="muted" style="margin-bottom:0">Two limitations go in the report: the reference word order follows DocBank, which inflates CER/WER on multi-column pages (F1 ignores order), and the starter notebook's GT bug.</p>
+</section>
+
+<!-- ============================================================ 4. INFERENCE -->
+<section class="card">
+  <h2>4 · How to make inference fast</h2>
+  <p style="margin-top:0">Every model uses the same rules: greedy decoding, the same prompt, the same 1,003,520-pixel image limit, and max 2,048 new tokens. Only the engine changes, so speed improves while the results stay comparable. Hours below are for 2,750 runs per model.</p>
+  <table>
+    <tr><th>Model</th><th>Engine on the 5090</th><th>Key settings</th><th class="num">Est. h</th></tr>
+    <tr><td>Tesseract 5</td><td>CPU process pool</td><td>One process per core, <code>OMP_THREAD_LIMIT=1</code>, psm 3</td><td class="num">&lt; 0.1</td></tr>
+    <tr><td>docTR</td><td>PyTorch, GPU batches</td><td>Batches of 32 pages, fp16 autocast, data loading in parallel worker threads</td><td class="num">0.1</td></tr>
+    <tr><td>EasyOCR</td><td>PyTorch, GPU</td><td><code>readtext_batched</code>, CPU workers decode the images</td><td class="num">0.15</td></tr>
+    <tr><td>SmolVLM-500M</td><td>vLLM, offline batch</td><td>bf16, the model takes in as many pages at once as fit (continuous batching), prompt prefix cached</td><td class="num">0.1</td></tr>
+    <tr><td>Qwen2-VL-2B</td><td>vLLM, offline batch</td><td>bf16, same as above</td><td class="num">0.2</td></tr>
+    <tr><td>Qwen2.5-VL-3B</td><td>vLLM, offline batch</td><td>bf16. The Mac 1k run used 4-bit MLX; the report gives the precision used in each run</td><td class="num">0.45</td></tr>
+    <tr><td>GOT-OCR2 (580M)</td><td>transformers, batched generate</td><td>bf16, batches of 16, SDPA attention, stop on <code>&lt;|im_end|&gt;</code></td><td class="num">0.75</td></tr>
+  </table>
+  <ul>
+    <li><b>Two speed numbers, so the comparison is fair:</b> throughput with batching for the run, and batch-1 latency on the fixed 100-page subset for the "seconds per page" metric the brief asks for.</li>
+    <li><b>Nothing gets lost:</b> each model writes one line per page to its own file and can resume after a crash. Results are pulled back to the Mac every 30 min.</li>
+    <li><b>TensorFold:</b> not used. It speeds up text-only LLMs with speculative decoding, I found no sign it accepts images, and it can't help the 3 OCR models. Its 2–4× claim comes from vendor blogs, not independent tests. vLLM is the proven engine for these VLMs.</li>
+  </ul>
+</section>
+
+<!-- ============================================================ 5. VERIFY -->
+<section class="card">
+  <h2>5 · How we know the inference is actually optimized</h2>
+  <p style="margin-top:0">Today's scripts still do one page at a time. The batched versions get written Saturday morning, and <b>none of them goes into the full run until they pass these checks</b> in the first ~30 min on the 5090:</p>
+  <table>
+    <tr><th>Check</th><th>How</th><th>Pass if</th></tr>
+    <tr><td><span class="status">① Speed</span></td><td>100 pages per model, first one at a time, then in batches; log pages/s for both</td><td>Batched clearly beats one-at-a-time (≥ 3× for the VLMs)</td></tr>
+    <tr><td><span class="status">② GPU busy</span></td><td><code>nvidia-smi dmon</code> during each VLM run</td><td>GPU ≥ 80% busy. If lower, image loading is the bottleneck: add CPU loader workers</td></tr>
+    <tr><td><span class="status">③ Same answers</span></td><td>20 pages: batched vs one-at-a-time output, greedy decoding</td><td>Identical, or CER difference &lt; 0.5 pt, so speed doesn't change the results</td></tr>
+    <tr><td><span class="status">④ Finish time</span></td><td>Projected from ① for all 2,750 runs × 7 models</td><td>≤ 4 h. Otherwise drop the clean pass to 250 pages, or move SmolVLM to the Mac</td></tr>
+  </table>
+  <p class="muted" style="margin-bottom:0">All four results go into <code>results/run_all.log</code> and the report's efficiency paragraph, so the speed claim has evidence behind it.</p>
+</section>
+
+<section class="card decide">
+  <h2>Decide</h2>
+  <ol>
+    <li><b>Lock the 25% sample (2,250 pages) and the 500-page clean pass?</b></li>
+    <li><b>Metrics locked</b> (section 2). Damage Cost adds 500 clean-page runs per model; Covered-Word Recall adds none.</li>
+    <li><b>Rent 1× RTX 5090 around Sat 12:00?</b> Check that the credits cover ~4–5 h.</li>
+  </ol>
+</section>
+
+</main>
+</div>
+
+<script>
+(() => {
+  const data = [
+    { name: "Mac M5 (measured)", hours: 47, note: "61 s per page summed over 7 models × 2,750 runs", key: "--series-2" },
+    { name: "5090, one page at a time", hours: 10, note: "estimate, range 8–12 h; the GPU sits mostly idle", key: "--series-1" },
+    { name: "5090, optimized (batched)", hours: 3, note: "estimate, range 2–4 h incl. ~1 h setup; confirmed by the speed check before the full run", key: "--series-1" },
+  ];
+  const deadline = 45;
+  const root = document.getElementById("hoursChart");
+  const svg = root.querySelector("svg");
+  const tip = root.querySelector(".tip");
+  const NS = "http://www.w3.org/2000/svg";
+  const W = 900, L = 200, R = 60, T = 18, barH = 30, gap = 26;
+  const max = 60, x = v => L + (v / max) * (W - L - R);
+  const el = (n, a, txt) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; svg.appendChild(e); return e; };
+  const css = k => getComputedStyle(root).getPropertyValue(k).trim();
+  const axisY = T + data.length * (barH + gap);
+  for (let v = 0; v <= max; v += 10) {
+    el("line", { x1: x(v), x2: x(v), y1: T - 6, y2: axisY - gap + 6, stroke: "var(--grid)", "stroke-width": 1 });
+    el("text", { x: x(v), y: axisY - gap + 24, "text-anchor": "middle", "font-size": 12, fill: "var(--text-secondary)" }, v + " h");
+  }
+  data.forEach((d, i) => {
+    const y = T + i * (barH + gap);
+    el("text", { x: L - 12, y: y + barH / 2 + 4, "text-anchor": "end", "font-size": 13.5, fill: "var(--text-primary)" }, d.name);
+    const w = Math.max(x(d.hours) - L, 4);
+    el("path", { d: `M${L},${y} h${w - 4} a4,4 0 0 1 4,4 v${barH - 8} a4,4 0 0 1 -4,4 h${-(w - 4)} z`, fill: `var(${d.key})` });
+    el("text", { x: L + w + 8, y: y + barH / 2 + 4, "font-size": 13.5, "font-weight": 600, fill: "var(--text-primary)" }, "≈ " + d.hours + " h");
+    const hit = el("rect", { x: L, y: y - gap / 2 + 2, width: W - L - R, height: barH + gap - 4, fill: "transparent" });
+    hit.addEventListener("mousemove", ev => {
+      const b = root.getBoundingClientRect();
+      tip.innerHTML = `<b>${d.name}</b><br>≈ ${d.hours} h · ${d.hours > deadline ? "✗ misses the deadline" : "✓ fits before the deadline"}<br><span style="color:var(--text-secondary)">${d.note}</span>`;
+      tip.style.left = Math.min(ev.clientX - b.left + 12, b.width - 270) + "px";
+      tip.style.top = (ev.clientY - b.top + 12) + "px";
+      tip.style.opacity = 1;
+    });
+    hit.addEventListener("mouseleave", () => tip.style.opacity = 0);
+  });
+  el("line", { x1: x(deadline), x2: x(deadline), y1: T - 10, y2: axisY - gap + 8, stroke: "var(--ref)", "stroke-width": 2, "stroke-dasharray": "5 4" });
+  el("text", { x: x(deadline) + 6, y: T - 2, "font-size": 12.5, fill: "var(--text-primary)" }, "deadline ≈ 45 h left");
+})();
+</script>
+</body>
+</html>

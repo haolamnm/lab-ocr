@@ -1,0 +1,40 @@
+engines := "tess easyocr doctr got20 smolvlm qwen20vl qwen25vl"
+
+default:
+    @just --list
+
+# install dependencies
+setup:
+    uv sync
+
+# tests, lint, format, types; no GPU or network
+check:
+    uv run pytest -q
+    uv run ruff check
+    uv run ruff format --check
+    uv run ty check
+
+# OPRB test pages, GT, occluded annotations; clean originals for the cln split
+fetch:
+    uv run ocrx fetch img gt annots
+    uv run ocrx fetch img_gt --split cln
+
+# regenerate splits/*.csv (deterministic)
+split:
+    uv run ocrx split
+
+# one engine; pass = dmg (main split) or cln (clean originals)
+run engine pass="dmg":
+    uv run ocrx run {{engine}} --pass {{pass}}
+
+# batch-1 latency on splits/lat.csv
+lat engine:
+    uv run ocrx lat {{engine}}
+
+# every engine, every pass
+all:
+    for e in {{engines}}; do uv run ocrx run $e && uv run ocrx run $e --pass cln && uv run ocrx lat $e; done
+
+# recompute all metrics into results/tables
+agg:
+    uv run ocrx agg

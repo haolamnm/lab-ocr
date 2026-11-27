@@ -1,0 +1,51 @@
+[project]
+name = "ocrx"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "accelerate>=1.16.0",
+    "easyocr>=1.7.2",
+    "huggingface-hub>=2.5.0",
+    "jiwer>=4.0.0",
+    "matplotlib>=3.11.2",
+    "mlx-vlm>=0.8.1; sys_platform == 'darwin'",
+    "numpy>=2.5.5",
+    "pandas>=3.1.1",
+    "pillow>=13.0.0",
+    "python-doctr[torch]>=1.2.0",
+    "torch>=2.15.0",
+    "torchvision>=0.29.2",
+    "tqdm>=4.70.1",
+    "transformers>=4.53",
+]
+
+[project.scripts]
+ocrx = "ocrx.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.9,<1"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.17.6",
+    "ty>=0.0.112",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["src/run.py", "src/common.py"]  # first Mac run, removed after import
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ty.src]
+exclude = ["src/run.py", "src/common.py"]
+
+[tool.ty.analysis]
+allowed-unresolved-imports = ["vllm"]  # CUDA-only, installed on the GPU host
