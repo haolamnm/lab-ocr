@@ -10,14 +10,16 @@ from .base import Engine, Output, load_rgb, reading_order
 def _tess1(path) -> str:
     env = dict(os.environ, OMP_THREAD_LIMIT="1")
     return subprocess.run(
-        ["tess", str(path), "-", "-l", "eng", "--psm", "3"], capture_output=True, text=True, check=True, env=env
+        ["tesseract", str(path), "-", "-l", "eng", "--psm", "3"], capture_output=True, text=True, check=True, env=env
     ).stdout
 
 
 class Tesseract(Engine):
-    name, model_id = "tess", "Tesseract 5 (LSTM, eng, psm 3)"
+    name = "tess"
 
     def __init__(self):
+        ver = subprocess.run(["tesseract", "--version"], capture_output=True, text=True).stdout.split()[1]
+        self.model_id = f"Tesseract {ver} (LSTM, eng, psm 3)"
         self.batch_size = os.cpu_count() or 1
         self.pool = ProcessPoolExecutor(self.batch_size)
 

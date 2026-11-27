@@ -18,6 +18,9 @@ def main():
     r.add_argument("--limit", type=int)
     t = sub.add_parser("lat", help="batch-1 latency on splits/lat.csv")
     t.add_argument("engine")
+    pr = sub.add_parser("probe", help="batch-1 vs batched speed and output match on lat pages")
+    pr.add_argument("engine")
+    pr.add_argument("-n", type=int, default=32)
     sub.add_parser("agg", help="recompute every metric into results/tables")
     a = ap.parse_args()
 
@@ -37,6 +40,10 @@ def main():
         from .run import lat
 
         lat(a.engine)
+    elif a.cmd == "probe":
+        from .run import probe
+
+        probe(a.engine, a.n)
     elif a.cmd == "agg":
         from .agg import main as agg
 

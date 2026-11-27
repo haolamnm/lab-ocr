@@ -1,12 +1,14 @@
 """Every locked experiment setting lives here. Change a value here, nowhere else."""
 
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data" / "raw"  # OPRB test set, extracted flat (git-ignored)
 SPLITS = ROOT / "splits"  # sampled page IDs (committed)
-PREDS = ROOT / "results" / "preds"  # one JSONL per pass/model (git-ignored)
-TABLES = ROOT / "results" / "tables"  # aggregated CSVs (committed)
+RESULTS = Path(os.environ.get("OCRX_RESULTS", ROOT / "results"))  # results/vast holds the GPU run
+PREDS = RESULTS / "preds"  # one JSONL per pass/engine
+TABLES = RESULTS / "tables"
 FIGS = ROOT / "report" / "fig"  # figures for the report (generated)
 
 HF_REPO = "kpurkayastha/OPRB"

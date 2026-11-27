@@ -112,5 +112,6 @@ class GOT(Engine):
                 max_new_tokens=cfg.MAX_NEW_TOKENS,
             )
         new = ids[:, inputs["input_ids"].shape[1] :]
-        pad = self.proc.tokenizer.pad_token_id
+        tok = self.proc.tokenizer
+        pad = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
         return [Output(self.proc.decode(row, skip_special_tokens=True), int((row != pad).sum())) for row in new]

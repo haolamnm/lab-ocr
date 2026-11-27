@@ -23,6 +23,12 @@ Each recipe calls the `ocrx` CLI (`src/ocrx/cli.py`).
 
 Engines: `tess easyocr doctr got20 smolvlm qwen20vl qwen25vl` (registry in `src/ocrx/eng/__init__.py`).
 
+## GPU host (vast.ai)
+
+Put `VAST_HOST=root@<host>` and `VAST_PORT=<port>` in `.vast.env` (git-ignored), then:
+`just vast push` → `setup` (apt tesseract, uv, `uv pip install vllm`) → `fetch` → `probe` (gate: batched ≥ 3× batch-1 for VLMs, outputs match, `eta_h` ≤ 4) → `run` (tmux; `tail` to follow) → `pull` → `just agg-vast`.
+On the host `UV_NO_SYNC=1` is set so `uv run` keeps the separately installed vLLM. Results land in `results/vast/` locally; `results/preds/` stays the Mac run.
+
 ## Layout
 
 - `src/ocrx/cfg.py`: every locked setting (seed, split sizes, prompt, token cap, image budget). Change values only here.

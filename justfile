@@ -16,7 +16,7 @@ check:
 
 # OPRB test pages, GT, occluded annotations; clean originals for the cln split
 fetch:
-    uv run ocrx fetch img gt annots
+    uv run ocrx fetch img gt annots --split main
     uv run ocrx fetch img_gt --split cln
 
 # regenerate splits/*.csv (deterministic)
@@ -38,3 +38,11 @@ all:
 # recompute all metrics into results/tables
 agg:
     uv run ocrx agg
+
+# rented GPU: just vast <push|setup|fetch|probe|run|tail|pull|ssh>
+vast *args:
+    sh scripts/vast.sh {{args}}
+
+# metrics for the pulled GPU run
+agg-vast:
+    OCRX_RESULTS=results/vast uv run ocrx agg

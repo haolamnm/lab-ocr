@@ -9,3 +9,4 @@ results/preds/
 results/smoke/
 results/*.log
 results/tables/
+.vast.env
