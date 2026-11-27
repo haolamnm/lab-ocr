@@ -13,7 +13,7 @@ check:
     uv run ruff check
     uv run ruff format --check
     uv run ty check
-    ! git grep -nE '^\s*# ?[-=#*~]{4,}' -- src/ocrx tests scripts
+    ! git grep -nE '^\s*(#|//|<!--)\s*[-=#*~_]{4,}' -- ':!uv.lock'
 
 # OPRB test pages, GT, occluded annotations; clean originals for the cln split
 fetch:

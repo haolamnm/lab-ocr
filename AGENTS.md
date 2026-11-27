@@ -45,6 +45,7 @@ On the host `UV_NO_SYNC=1` is set so `uv run` keeps the separately installed vLL
 - Splits are frozen. `splits/main.csv` must keep containing the first 1,000-page sample.
 - The repo is public: do not commit OPRB data, course handouts (`brief/`), or credentials.
 - No AI attribution in commits, PRs or files.
+- Typed throughout (`ty` must pass). Records are frozen, slotted dataclasses (`Page`, `Pred`, `Recog`, `Spec`) or a `NamedTuple` (`Box`); closed sets are `Literal`; engines satisfy the `Engine` protocol. No raw dicts or tuples between functions; plain dicts appear only at the JSON and DataFrame edges.
 - No banner or divider comments (`# ----- section`); `just check` rejects them. Comments only where the code cannot say it.
 - Versioning: semver, rules in `CHANGELOG.md`. Each release bumps `version` in `pyproject.toml`, adds a `CHANGELOG.md` entry, and gets a `vX.Y.Z` tag on its commit.
 

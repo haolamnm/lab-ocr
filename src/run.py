@@ -49,7 +49,6 @@ def reading_order(boxes):
     return "\n".join(" ".join(b[4] for b in sorted(line, key=lambda b: b[0])) for line in lines)
 
 
-# ---------------------------------------------------------------- backends
 class Tesseract:
     model_id = "Tesseract 5 (LSTM, eng, psm 3)"
 

@@ -1,77 +1,57 @@
-"""Predictions -> results/tables/*.csv. All metrics are recomputed here from raw predictions."""
+"""Recompute every metric from raw predictions into results/tables/*.csv."""
 
-import json
+from dataclasses import asdict
 
 import pandas as pd
 
-from . import cfg, data, score
-from .eng import ENGINES, KIND
-from .run import pred_path, read_preds
+from . import cfg, score
+from .data import Pass
+from .eng import ENGINES
+from .run import read, read_lat
 
-GROUPS = {"by_category": ["category"], "by_type": ["category", "occlusion_type"], "by_density": ["occlusion_density"]}
 QUALITY = ["cer", "wer", "prec", "rec", "f1"]
+GROUPS = {"by_category": ["category"], "by_type": ["category", "occlusion_type"], "by_density": ["occlusion_density"]}
 
 
-def page_table(pass_: str) -> pd.DataFrame:
-    pages = {p["sample_id"]: p for p in data.load_split("main")}
+def pages(pass_: Pass) -> pd.DataFrame:
     rows = []
     for name in ENGINES:
-        for r in read_preds(pass_, name):
-            if r["status"] != "ok":
+        for p in read(pass_, name):
+            if p.status != "ok" or p.text is None:
                 continue
-            page = pages[r["sample_id"]]
-            row = {
-                **page,
-                "engine": name,
-                "spp": r["spp"],
-                "batch": r["batch"],
-                **score.recog(data.gt_text(page), r["prediction"]),
-                "loop": score.looped(r["prediction"], r.get("n_tokens")),
-            }
+            row = asdict(p.page) | asdict(score.recog(p.page.gt_text(), p.text))
+            row |= {"engine": name, "spp": p.spp, "loop": score.looped(p.text, p.n_tokens)}
             if pass_ == "dmg":
-                row["rcov"] = score.rcov(data.covered(page), r["prediction"])
+                row["rcov"] = score.rcov(p.page.covered(), p.text)
             rows.append(row)
     return pd.DataFrame(rows)
 
 
-def tlat() -> pd.Series:
-    out = {}
-    for name in ENGINES:
-        p = pred_path("lat", name)
-        if p.exists():
-            out[name] = pd.Series([json.loads(line)["sec"] for line in p.open()]).mean()
-    return pd.Series(out, name="tlat")
-
-
-def main():
+def main() -> None:
     cfg.TABLES.mkdir(parents=True, exist_ok=True)
-    dmg = page_table("dmg")
-    cln = page_table("cln")
+    dmg, cln = pages("dmg"), pages("cln")
     g = dmg.groupby("engine", sort=False)
-    overall = g[QUALITY].mean()
-    overall.insert(0, "n", g.size())
+    t = g[QUALITY].mean()
+    t.insert(0, "n", g.size())
+    t.insert(0, "kind", [ENGINES[e].kind for e in t.index])
     for m in ("f1", "cer"):
-        ci = g[m].apply(lambda s: score.ci95(s.tolist()))
-        overall[f"{m}_lo"], overall[f"{m}_hi"] = ci.str[0], ci.str[1]
-    overall["rcov"] = g["rcov"].mean()
-    overall["loop"] = g["loop"].mean()
-    overall["thru"] = g.size() / g["spp"].sum()
-    overall = overall.join(tlat())
+        ci = g[m].apply(lambda s: score.ci95(s))
+        t[f"{m}_lo"], t[f"{m}_hi"] = ci.str[0], ci.str[1]
+    t["rcov"] = g["rcov"].mean()
+    t["loop"] = g["loop"].mean()
+    t["thru"] = g.size() / g["spp"].sum()
+    t["tlat"] = pd.Series({e: sum(x.sec for x in r) / len(r) for e in ENGINES if (r := read_lat(e))})
     if not cln.empty:
         paired = cln.merge(dmg, on=["engine", "sample_id"], suffixes=("_cln", ""))
-        overall["dcost"] = paired.groupby("engine").apply(
-            lambda d: score.dcost(d["f1_cln"], d["f1"]), include_groups=False
+        paired["dcost"] = paired["f1_cln"] - paired["f1"]
+        t["dcost"] = paired.groupby("engine")["dcost"].mean()
+        paired.groupby(["engine", "category", "occlusion_type"])["dcost"].agg(dcost="mean", n="size").to_csv(
+            cfg.TABLES / "dcost_by_type.csv"
         )
-        by_type = (
-            paired.assign(dcost=paired["f1_cln"] - paired["f1"])
-            .groupby(["engine", "category", "occlusion_type"])["dcost"]
-            .agg(dcost="mean", n="size")
-        )
-        by_type.to_csv(cfg.TABLES / "dcost_by_type.csv")
-    overall.insert(0, "kind", overall.index.map(KIND))
-    overall.to_csv(cfg.TABLES / "overall.csv", float_format="%.4f")
+    t.to_csv(cfg.TABLES / "overall.csv", float_format="%.4f")
     for name, keys in GROUPS.items():
-        t = dmg.groupby(["engine", *keys])[QUALITY + ["rcov"]].mean()
-        t.insert(0, "n", dmg.groupby(["engine", *keys]).size())
-        t.to_csv(cfg.TABLES / f"{name}.csv", float_format="%.4f")
-    print(overall.round(3).to_string())
+        gg = dmg.groupby(["engine", *keys])
+        by = gg[[*QUALITY, "rcov"]].mean()
+        by.insert(0, "n", gg.size())
+        by.to_csv(cfg.TABLES / f"{name}.csv", float_format="%.4f")
+    print(t.round(3).to_string())

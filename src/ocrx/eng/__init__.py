@@ -1,54 +1,58 @@
-"""Engine registry: name -> factory. The name is the CLI argument and the results file name."""
+"""Engine registry. The key is the CLI name and the results file name."""
 
 import platform
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Literal
 
 from .base import Engine, Output
 
-
-def _vlm(name):
-    from . import vlm
-
-    on_mac = platform.system() == "Darwin"
-    return vlm.MLXVLM(name) if on_mac else vlm.VLLMVLM(name)
+Kind = Literal["OCR", "OCR-VLM", "VLM"]
 
 
-def _ocr(cls_name):
-    def make():
+@dataclass(frozen=True, slots=True)
+class Spec:
+    kind: Kind
+    make: Callable[[], Engine]
+
+
+def _ocr(cls: str) -> Callable[[], Engine]:
+    def make() -> Engine:
         from . import ocr
 
-        return getattr(ocr, cls_name)()
+        return getattr(ocr, cls)()
 
     return make
 
 
-def _got():
+def _vlm(name: str) -> Callable[[], Engine]:
+    def make() -> Engine:
+        from . import vlm
+
+        return vlm.MLX(name) if platform.system() == "Darwin" else vlm.VLLM(name)
+
+    return make
+
+
+def _got() -> Engine:
     from .vlm import GOT
 
     return GOT()
 
 
-ENGINES = {
-    "tess": _ocr("Tesseract"),
-    "easyocr": _ocr("EasyOCR"),
-    "doctr": _ocr("DocTR"),
-    "got20": _got,
-    "smolvlm": lambda: _vlm("smolvlm"),
-    "qwen20vl": lambda: _vlm("qwen20vl"),
-    "qwen25vl": lambda: _vlm("qwen25vl"),
-}
-KIND = {
-    "tess": "OCR",
-    "easyocr": "OCR",
-    "doctr": "OCR",
-    "got20": "OCR-VLM",
-    "smolvlm": "VLM",
-    "qwen20vl": "VLM",
-    "qwen25vl": "VLM",
+ENGINES: dict[str, Spec] = {
+    "tess": Spec("OCR", _ocr("Tesseract")),
+    "easyocr": Spec("OCR", _ocr("EasyOCR")),
+    "doctr": Spec("OCR", _ocr("DocTR")),
+    "got20": Spec("OCR-VLM", _got),
+    "smolvlm": Spec("VLM", _vlm("smolvlm")),
+    "qwen20vl": Spec("VLM", _vlm("qwen20vl")),
+    "qwen25vl": Spec("VLM", _vlm("qwen25vl")),
 }
 
 
 def load(name: str) -> Engine:
-    return ENGINES[name]()
+    return ENGINES[name].make()
 
 
-__all__ = ["ENGINES", "KIND", "Engine", "Output", "load"]
+__all__ = ["ENGINES", "Engine", "Kind", "Output", "Spec", "load"]
