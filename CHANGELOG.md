@@ -6,6 +6,10 @@ Semantic versioning. Until 1.0.0 (the submitted report), MINOR may change locked
 - **MINOR**: a new capability that leaves results unchanged (engine backend, command, figure, report section).
 - **PATCH**: a fix or docs change that leaves results unchanged.
 
+## 0.3.1
+
+- Removed banner comments; `just check` now rejects them.
+
 ## 0.3.0
 
 - `ocrx --version`; prediction, latency and probe rows record `v`.

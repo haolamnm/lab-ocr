@@ -23,7 +23,6 @@ def _bag(text: str) -> Counter:
     return Counter(normalize(text).split())
 
 
-# ---------------------------------------------------------------- 1-5: recognition quality
 def recog(gt: str, pred: str) -> dict:
     """CER, WER, Precision, Recall, F1 for one page.
 
@@ -48,13 +47,11 @@ def recog(gt: str, pred: str) -> dict:
     }
 
 
-# ---------------------------------------------------------------- 7: damage cost
 def dcost(f1_cln, f1_dmg) -> float:
     """ΔF1 = mean_i (F1_i^clean - F1_i^damaged), paired by page."""
     return float(np.mean(np.asarray(f1_cln) - np.asarray(f1_dmg)))
 
 
-# ---------------------------------------------------------------- 8: covered-word recall
 def rcov(covered_words: list[str], pred: str) -> float | None:
     """R_cov = |W_hat ∩ W_cov| / |W_cov| (multiset). None when the page has no covered word.
     Word matching is position-free, so a covered word also counts as found when the model
@@ -65,7 +62,6 @@ def rcov(covered_words: list[str], pred: str) -> float | None:
     return sum((cov & _bag(pred)).values()) / sum(cov.values())
 
 
-# ---------------------------------------------------------------- 9: loop rate
 def looped(pred: str, n_tokens: int | None) -> bool:
     """1[n_tokens >= cap  or  some word n-gram (n=8) occurs >= 3 times]."""
     if n_tokens is not None and n_tokens >= cfg.MAX_NEW_TOKENS:
@@ -78,13 +74,11 @@ def looped(pred: str, n_tokens: int | None) -> bool:
     return max(counts.values()) >= cfg.LOOP_REPEATS
 
 
-# ---------------------------------------------------------------- 10: efficiency
 def thru(n_pages: int, wall_seconds: float) -> float:
     """Θ = N / T_wall, pages per second for a full batched run."""
     return n_pages / wall_seconds
 
 
-# ---------------------------------------------------------------- uncertainty
 def ci95(values, resamples=cfg.BOOTSTRAP_RESAMPLES, seed=cfg.SEED, level=0.95):
     """Percentile bootstrap CI of the page-mean: resample pages with replacement."""
     v = np.asarray([x for x in values if x is not None], dtype=float)

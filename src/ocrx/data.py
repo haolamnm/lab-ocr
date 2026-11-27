@@ -12,7 +12,6 @@ from . import cfg
 FIELDS = ["category", "sample_id", "occlusion_type", "occlusion_density"]
 
 
-# ---------------------------------------------------------------- download
 def download(parts=("img", "gt"), only_ids=None):
     """Fetch test/<cat>/<part>.tar.gz from the Hub and extract basenames only (archive paths
     are never trusted). parts: any of img, gt, img_gt (clean pages), annots (occluded boxes).
@@ -40,7 +39,6 @@ def download(parts=("img", "gt"), only_ids=None):
             print(f"{cat}/{part}: {n} files", flush=True)
 
 
-# ---------------------------------------------------------------- pages
 def parse_meta(stem: str) -> dict:
     """OPRB file names: <OcclusionType>__<density>__<docbank id>; Sim and Through_Stamp have no density."""
     parts = stem.split("__", 2)
@@ -66,7 +64,6 @@ def gt_path(page: dict) -> Path:
     return cfg.DATA / page["category"] / "gt" / f"{page['sample_id']}.txt"
 
 
-# ---------------------------------------------------------------- ground truth
 def gt_tokens(page: dict) -> list[str]:
     """DocBank rows: token, x0, y0, x1, y1, R, G, B, font, label (10 tab fields).
     The course starter notebook required >= 11 fields, which drops every row."""
@@ -100,7 +97,6 @@ def covered(page: dict) -> list[str]:
     return out
 
 
-# ---------------------------------------------------------------- splits
 def _stratified(pages, n, key, rng):
     """Proportional allocation over groups of `key`, largest remainder, then random within group."""
     groups = defaultdict(list)

@@ -13,6 +13,7 @@ check:
     uv run ruff check
     uv run ruff format --check
     uv run ty check
+    ! git grep -nE '^\s*# ?[-=#*~]{4,}' -- src/ocrx tests scripts
 
 # OPRB test pages, GT, occluded annotations; clean originals for the cln split
 fetch:
