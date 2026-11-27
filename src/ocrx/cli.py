@@ -2,11 +2,12 @@
 
 import argparse
 
-from . import cfg
+from . import __version__, cfg
 
 
 def main():
     ap = argparse.ArgumentParser(prog="ocrx")
+    ap.add_argument("--version", action="version", version=f"ocrx {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("fetch", help="download OPRB test parts into data/raw")
     f.add_argument("parts", nargs="+", choices=["img", "gt", "img_gt", "annots"])

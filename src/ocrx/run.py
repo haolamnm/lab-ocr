@@ -3,7 +3,7 @@
 import json
 import time
 
-from . import cfg, data, eng
+from . import __version__, cfg, data, eng
 
 
 def pred_path(pass_: str, name: str):
@@ -36,7 +36,7 @@ def run(name: str, pass_: str = "dmg", split: str = "main", limit: int | None = 
                 outs, err = [None] * len(batch), repr(e)
             spp = (time.perf_counter() - t) / len(batch)
             for p, o in zip(batch, outs, strict=True):
-                row = dict(p, engine=name, model_id=m.model_id, pass_=pass_, batch=len(batch), spp=spp)
+                row = dict(p, engine=name, model_id=m.model_id, v=__version__, pass_=pass_, batch=len(batch), spp=spp)
                 row |= (
                     {"status": "error", "error": err}
                     if o is None
@@ -59,7 +59,12 @@ def lat(name: str):
         for p in pages:
             t = time.perf_counter()
             m.transcribe([data.image_path(p)])
-            f.write(json.dumps({"sample_id": p["sample_id"], "engine": name, "sec": time.perf_counter() - t}) + "\n")
+            f.write(
+                json.dumps(
+                    {"sample_id": p["sample_id"], "engine": name, "v": __version__, "sec": time.perf_counter() - t}
+                )
+                + "\n"
+            )
     print(f"{name}: lat written for {len(pages)} pages", flush=True)
 
 
@@ -78,7 +83,15 @@ def probe(name: str, n: int = 32):
     ppsb = n / (time.perf_counter() - t)
     diffs = [cer(a, b) if a.strip() else float(bool(b.strip())) for a, b in zip(one, many, strict=True)]
     hours = (len(data.load_split("main")) + len(data.load_split("cln"))) / ppsb / 3600
-    row = {"engine": name, "n": n, "batch": m.batch_size, "pps_1": pps1, "pps_batch": ppsb, "speedup": ppsb / pps1}
+    row = {
+        "engine": name,
+        "v": __version__,
+        "n": n,
+        "batch": m.batch_size,
+        "pps_1": pps1,
+        "pps_batch": ppsb,
+        "speedup": ppsb / pps1,
+    }
     row |= {"identical": sum(d == 0 for d in diffs), "mean_cer_diff": sum(diffs) / n, "eta_h": hours}
     out = cfg.RESULTS / "probe.jsonl"
     out.parent.mkdir(parents=True, exist_ok=True)
